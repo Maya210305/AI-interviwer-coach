@@ -1,0 +1,10 @@
+# AI Interview Coach
+
+node_modules/
+.env
+.env.local
+dist/
+.vite/
+*.log
+.DS_Store
+Thumbs.db
