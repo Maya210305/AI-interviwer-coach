@@ -13,6 +13,7 @@ import ResumeUpload from './pages/ResumeUpload';
 import InterviewSetup from './pages/InterviewSetup';
 import InterviewSession from './pages/InterviewSession';
 import ResultsPage from './pages/ResultsPage';
+import ChatPage from './pages/ChatPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 
@@ -36,17 +37,21 @@ export default function App() {
               <Route path="/setup" element={<ProtectedRoute><InterviewSetup /></ProtectedRoute>} />
               <Route path="/interview" element={<ProtectedRoute><InterviewSession /></ProtectedRoute>} />
               <Route path="/results" element={<ProtectedRoute><ResultsPage /></ProtectedRoute>} />
+              <Route path="/chat" element={<ProtectedRoute><ChatPage /></ProtectedRoute>} />
 
               {/* 404 fallback */}
-              <Route path="*" element={
-                <div className="min-h-screen flex items-center justify-center bg-dark-900 text-white text-center p-8">
-                  <div>
-                    <h1 className="text-6xl font-extrabold gradient-text mb-4">404</h1>
-                    <p className="text-gray-400 mb-6">This page doesn't exist.</p>
-                    <a href="/" className="btn-primary inline-flex">Go Home</a>
+              <Route
+                path="*"
+                element={
+                  <div className="min-h-screen flex items-center justify-center bg-dark-900 text-white text-center p-8">
+                    <div>
+                      <h1 className="text-6xl font-extrabold gradient-text mb-4">404</h1>
+                      <p className="text-gray-400 mb-6">This page doesn't exist.</p>
+                      <a href="/" className="btn-primary inline-flex">Go Home</a>
+                    </div>
                   </div>
-                </div>
-              } />
+                }
+              />
             </Routes>
           </BrowserRouter>
         </InterviewProvider>

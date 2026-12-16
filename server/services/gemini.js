@@ -3,7 +3,32 @@ import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
 dotenv.config();
 
-const MODEL = 'gemini-2.5-flash';
+const MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_MODELS = ['gemini-3.5-flash', 'gemini-flash-latest'];
+
+/**
+ * Calls ai.models.generateContent with brief retry + fallback on transient 429/503 errors.
+ */
+async function generateWithRetry(ai, params) {
+  const candidates = [MODEL, ...FALLBACK_MODELS];
+  let lastError;
+
+  for (let i = 0; i < candidates.length; i++) {
+    const model = candidates[i];
+    try {
+      return await ai.models.generateContent({ ...params, model });
+    } catch (err) {
+      lastError = err;
+      const msg = err?.message || '';
+      const isTransient = err?.status === 503 || err?.status === 429 || msg.includes('"code":503') || msg.includes('"code":429');
+      if (!isTransient || i === candidates.length - 1) {
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, 500 * (i + 1)));
+    }
+  }
+  throw lastError;
+}
 
 /**
  * Returns true if the Gemini API key is configured.
@@ -52,8 +77,7 @@ Requirements:
 
 Return a JSON array of strings containing the questions.`;
 
-  const response = await ai.models.generateContent({
-    model: MODEL,
+  const response = await generateWithRetry(ai, {
     contents: prompt,
     config: {
       responseMimeType: 'application/json',
@@ -89,8 +113,7 @@ Candidate's Answer: "${answer}"
 
 Evaluate and return a JSON object with overall score, sub-scores, feedback, a model answer, and improvement tips.`;
 
-  const response = await ai.models.generateContent({
-    model: MODEL,
+  const response = await generateWithRetry(ai, {
     contents: prompt,
     config: {
       responseMimeType: 'application/json',
@@ -156,8 +179,7 @@ export async function generateOverallTips(evaluations, jobRole) {
 
 Generate 5 personalized, actionable improvement tips as a JSON object containing a "tips" array.`;
 
-  const response = await ai.models.generateContent({
-    model: MODEL,
+  const response = await generateWithRetry(ai, {
     contents: prompt,
     config: {
       responseMimeType: 'application/json',
@@ -213,8 +235,7 @@ export async function chatWithGemini(messages, systemPrompt) {
     config.systemInstruction = systemPrompt;
   }
 
-  const response = await ai.models.generateContent({
-    model: MODEL,
+  const response = await generateWithRetry(ai, {
     contents,
     config,
   });

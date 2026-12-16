@@ -1,14 +1,11 @@
-// server/controllers/resumeController.js — Resume PDF parsing controller
-// pdf-parse is a CJS-only package; use createRequire for ESM compatibility
+// server/controllers/resumeController.js — Resume PDF parsing & persistence (SQLite)
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const pdfParse = require('pdf-parse');
-import { getDb } from '../services/firebase.js';
-
+import db from '../services/db.js';
 
 /**
  * POST /api/resume/parse
- * Accepts a PDF file upload, extracts text, and stores in Firestore.
  */
 export async function handleResumeUpload(req, res, next) {
   try {
@@ -16,7 +13,6 @@ export async function handleResumeUpload(req, res, next) {
       return res.status(400).json({ error: 'No PDF file uploaded' });
     }
 
-    // Parse PDF from buffer
     const data = await pdfParse(req.file.buffer);
     const resumeText = data.text;
 
@@ -24,26 +20,27 @@ export async function handleResumeUpload(req, res, next) {
       return res.status(422).json({ error: 'Could not extract meaningful text from the PDF' });
     }
 
-    // Extract basic sections with regex heuristics
     const parsed = extractSections(resumeText);
+    const uploadedAt = new Date().toISOString();
+    const trimmedRaw = resumeText.slice(0, 6000);
 
-    // Save to Firestore under user's document
-    const uid = req.user.uid;
-    const db = getDb();
-    await db.collection('resumes').doc(uid).set({
-      uid,
-      rawText: resumeText,
-      parsed,
-      fileName: req.file.originalname,
-      uploadedAt: new Date().toISOString(),
-    });
+    db.prepare(`
+      INSERT INTO resumes (user_id, file_name, raw_text, parsed, uploaded_at)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET
+        file_name = excluded.file_name,
+        raw_text = excluded.raw_text,
+        parsed = excluded.parsed,
+        uploaded_at = excluded.uploaded_at
+    `).run(req.user.id, req.file.originalname, trimmedRaw, JSON.stringify(parsed), uploadedAt);
 
     res.json({
       success: true,
       fileName: req.file.originalname,
       charCount: resumeText.length,
-      rawText: resumeText.slice(0, 3000), // Provide raw text for question personalization
+      rawText: resumeText.slice(0, 3000),
       parsed,
+      uploadedAt,
     });
   } catch (error) {
     next(error);
@@ -51,9 +48,42 @@ export async function handleResumeUpload(req, res, next) {
 }
 
 /**
- * Simple regex-based section extractor.
- * Looks for common resume headings and extracts text after them.
+ * GET /api/resume
  */
+export function handleGetResume(req, res, next) {
+  try {
+    const row = db.prepare('SELECT * FROM resumes WHERE user_id = ?').get(req.user.id);
+    if (!row) return res.json({ resume: null });
+
+    let parsed = {};
+    try { parsed = JSON.parse(row.parsed); } catch { /* ignore */ }
+
+    res.json({
+      resume: {
+        fileName: row.file_name,
+        charCount: row.raw_text.length,
+        rawText: row.raw_text.slice(0, 3000),
+        parsed,
+        uploadedAt: row.uploaded_at,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * DELETE /api/resume
+ */
+export function handleDeleteResume(req, res, next) {
+  try {
+    db.prepare('DELETE FROM resumes WHERE user_id = ?').run(req.user.id);
+    res.json({ success: true });
+  } catch (error) {
+    next(error);
+  }
+}
+
 function extractSections(text) {
   const sections = {};
   const headings = [
@@ -67,12 +97,11 @@ function extractSections(text) {
   for (const { key, regex } of headings) {
     const match = text.match(regex);
     if (match) {
-      sections[key] = match[1].trim().slice(0, 800); // limit section length
+      sections[key] = match[1].trim().slice(0, 800);
     }
   }
 
-  // Extract name from first line
-  const firstLine = text.split('\n').find(l => l.trim().length > 0);
+  const firstLine = text.split('\n').find((l) => l.trim().length > 0);
   if (firstLine) sections.name = firstLine.trim();
 
   return sections;

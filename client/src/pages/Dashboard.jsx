@@ -364,10 +364,19 @@ export default function Dashboard() {
           </div>
 
           <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
+            initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.2 }}
+            className="flex flex-wrap items-center gap-3"
           >
+            <Link
+              to="/chat"
+              id="dashboard-chat-btn"
+              className="btn-secondary text-sm"
+            >
+              <MessageSquare className="w-4 h-4" />
+              AI Coach Chat
+            </Link>
             <Link
               to="/setup"
               id="quick-start-btn"
@@ -459,7 +468,7 @@ export default function Dashboard() {
             ) : stats?.recentTrend?.length > 0 ? (
               <ResponsiveContainer width="100%" height={200}>
                 <LineChart data={stats.recentTrend}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(156,163,175,0.2)" />
                   <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#6b7280' }} axisLine={false} tickLine={false} />
                   <YAxis domain={[0, 10]} tick={{ fontSize: 12, fill: '#6b7280' }} axisLine={false} tickLine={false} />
                   <Tooltip

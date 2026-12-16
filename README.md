@@ -1,152 +1,200 @@
-# 🧠 InterviewAI — AI-Powered Interview Coach
+# InterviewAI — AI-Powered Interview Coach
 
-A full-stack SaaS application for practicing job interviews with GPT-4o powered AI coaching, real-time scoring, and personalized feedback.
+A full-stack mock interview platform powered by **Google Gemini** (`gemini-3.5-flash-lite`), **React 19**, **Express**, and **SQLite** (`node:sqlite`). Practice role-specific interviews, upload your PDF resume for personalized questions, receive real-time scoring and model answers, chat with a 24/7 AI interview coach, and track your progress on an analytics dashboard.
+
+---
 
 ## Tech Stack
 
 | Layer | Technology |
-|-------|-----------|
-| Frontend | React 19 + Vite + Tailwind CSS v4 |
-| Backend | Node.js + Express |
-| AI | OpenAI GPT-4o |
-| Auth | Firebase Authentication |
-| Database | Firebase Firestore |
-| Animations | Framer Motion |
-| Charts | Recharts |
-| PDF Export | jsPDF + html2canvas |
+| --- | --- |
+| **Frontend** | React 19, Vite 8, Tailwind CSS v4, Framer Motion, Recharts, Lucide Icons |
+| **PDF & Export** | `react-dropzone`, `jspdf`, `html2canvas` |
+| **Backend** | Node.js (ESM), Express 4, `multer`, `pdf-parse` |
+| **AI Engine** | Google Gemini via `@google/genai` (`gemini-3.5-flash-lite` with automatic retry/fallback) |
+| **Auth** | Email/Password (`scrypt` + HMAC-SHA256 JWT) & Google OAuth 2.0 (Google Identity Services) |
+| **Database** | Persistent SQLite (`node:sqlite` stored at `server/data/interview_ai.db`) |
+
+---
 
 ## Features
 
-- 🔐 **Firebase Authentication** (Email/Password + Google OAuth)
-- 📄 **PDF Resume Upload & AI Parsing** — Extracts name, experience, skills, and more
-- 🤖 **GPT-4o Personalized Questions** — 8 questions tailored to your role, type & difficulty
-- ⏱️ **Live Countdown Timer** — 3 minutes per question with color-coded warnings
-- 📊 **Real-time Answer Evaluation** — Overall, Communication, Technical, and Confidence scores (0-10)
-- 💡 **Model Answers + Improvement Tips** per question
-- 🏆 **Detailed Results Page** — Score rings, expandable Q&A breakdowns, PDF export
-- 📈 **Dashboard Analytics** — Score trend charts, interview history with detail modal
-- 🗑️ **Delete Past Interviews** — Manage your interview history
-- 🌙 **Dark/Light Mode** — Persisted across sessions
-- 📥 **Download PDF Report** — Export your full results
+- **Authentication & Google Sign-In**
+  - Email/password registration and login with `scrypt` salted password hashing and 7-day JWT sessions.
+  - **Continue with Google** via Google Identity Services popup + server-side OAuth redirect fallback.
+  - Password reset flow (`/forgot-password` → `/reset-password`).
+- **PDF Resume Upload & Parsing** (`/resume`)
+  - Drag-and-drop PDF upload parsed on the server with `pdf-parse`.
+  - Extracts key sections (Name, Summary, Experience, Education, Skills, Projects) and persists them per user to personalize interview questions.
+- **Interview Setup** (`/setup`)
+  - Filterable Job Role selector by category (`Engineering`, `Data & AI`, `Product & Design`, `Leadership`), popular quick-pick chips, and custom role support.
+  - Configurable interview type (`Technical`, `Behavioral`, `HR`), difficulty (`Easy`, `Medium`, `Hard`), and question count (`5`, `8`, or `10`).
+- **Live Interview Session** (`/interview`)
+  - Per-question 3-minute countdown timer with color-coded warnings, progress bar, skip confirmation, and `Ctrl+Enter` shortcut.
+  - Real-time AI evaluation for every submitted answer.
+- **Detailed Results & PDF Export** (`/results`)
+  - Score rings for Overall, Communication, Technical, and Confidence (`0–10`).
+  - Expandable question-by-question breakdown with score explanations, strengths, areas to improve, model `10/10` answers, and personalized overall tips.
+  - One-click **Download PDF Report** and direct shortcut to discuss results with the AI Coach.
+- **24/7 AI Coach Chat** (`/chat`)
+  - Multi-turn Gemini AI interview coach with persistent conversation history, starter prompts, and conversation management.
+- **Analytics Dashboard** (`/dashboard`)
+  - Total sessions, average/best score cards, 7-session score trend line chart, category breakdown bars, and full interview history modal with delete support.
+- **Light & Dark Mode**
+  - Persisted theme toggle across the entire app.
+
+---
 
 ## Project Structure
 
-```
-ai-interview-coach/
-├── client/                 # React 19 frontend (Vite + Tailwind v4)
+```text
+ai-interview/
+├── client/                         # React 19 + Vite + Tailwind CSS v4 frontend
 │   ├── src/
-│   │   ├── components/    # Navbar, Footer, ScoreRing, LoadingSpinner, ProtectedRoute
-│   │   ├── contexts/      # ThemeContext, AuthContext, InterviewContext
-│   │   ├── pages/         # Landing, Auth, Dashboard, Resume, Setup, Session, Results
-│   │   ├── services/      # Firebase client, Axios API client
-│   │   └── App.jsx        # Root with all providers and routes
-│   └── .env               # Firebase config (copy from .env.example)
-└── server/                # Express backend
-    ├── controllers/       # Interview, Resume, User business logic
-    ├── middleware/        # Firebase auth verification, error handler
-    ├── routes/            # /api/interview, /api/resume, /api/user
-    ├── services/          # OpenAI service, Firebase Admin
-    └── .env               # API keys (copy from .env.example)
+│   │   ├── components/             # Navbar, Footer, ScoreRing, LoadingSpinner, ProtectedRoute
+│   │   ├── contexts/               # AuthContext, InterviewContext, ThemeContext
+│   │   ├── pages/                  # LandingPage, AuthPage, ForgotPasswordPage, ResetPasswordPage,
+│   │   │                           # Dashboard, ResumeUpload, InterviewSetup, InterviewSession,
+│   │   │                           # ResultsPage, ChatPage
+│   │   ├── services/               # Axios API client (api.js)
+│   │   ├── App.jsx                 # Router & providers
+│   │   └── index.css               # Tailwind v4 @theme & component utilities
+│   ├── index.html                  # Includes Google Identity Services script
+│   └── .env                        # Client environment variables
+└── server/                         # Node.js + Express backend
+    ├── controllers/                # authController, interviewController, resumeController,
+    │                               # userController, chatController
+    ├── middleware/                 # JWT verification (auth.js), global errorHandler
+    ├── routes/                     # /api/auth, /api/interview, /api/resume, /api/user, /api/chat
+    ├── services/                   # db.js (SQLite), authService.js, gemini.js
+    ├── tests/                      # Integration tests (chat.test.js)
+    ├── data/                       # SQLite database file (auto-created at runtime)
+    └── .env                        # Server environment variables
 ```
 
-## Setup
+---
 
-### Prerequisites
-- Node.js 18+
-- A Firebase project
-- An OpenAI API key
+## Prerequisites
 
-### 1. Firebase Setup
-1. Go to [Firebase Console](https://console.firebase.google.com)
-2. Create a new project
-3. Enable **Authentication** (Email/Password + Google sign-in)
-4. Enable **Firestore Database** (start in test mode, then secure with rules)
-5. Get your **web app config** for `client/.env`
-6. Generate a **service account key** (Project Settings → Service accounts → Generate new private key) for `server/.env`
+- **Node.js `22.5+`** (tested on Node.js `v24.16.0` for built-in `node:sqlite`)
+- **Google Gemini API Key** — [Google AI Studio](https://aistudio.google.com/)
+- **Google OAuth 2.0 Client ID & Secret** *(required for "Continue with Google")* — [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
 
-### 2. OpenAI Setup
-1. Get an API key from [OpenAI Platform](https://platform.openai.com)
-2. Add it to `server/.env`
+---
 
-### 3. Client Setup
-```bash
-cd client
-copy .env.example .env   # Windows
-# Or: cp .env.example .env  # Mac/Linux
-# Fill in your Firebase values in .env
-npm install
-npm run dev
-```
+## Environment Configuration
 
-### 4. Server Setup
-```bash
-cd server
-copy .env.example .env   # Windows
-# Or: cp .env.example .env  # Mac/Linux
-# Fill in your OpenAI key and Firebase service account JSON in .env
-npm install
-npm run dev
-```
+### 1. Server (`server/.env`)
 
-## Environment Variables
-
-### `client/.env`
 ```env
-VITE_FIREBASE_API_KEY=your_firebase_api_key
-VITE_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=your_project_id
-VITE_FIREBASE_STORAGE_BUCKET=your_project.appspot.com
-VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-VITE_FIREBASE_APP_ID=your_app_id
-VITE_API_BASE_URL=http://localhost:5000
-```
-
-### `server/.env`
-```env
-OPENAI_API_KEY=sk-...your_key...
-FIREBASE_SERVICE_ACCOUNT_KEY={"type":"service_account","project_id":"..."}
 PORT=5000
 CLIENT_URL=http://localhost:5173
+JWT_SECRET=replace_with_a_long_random_secret
+
+# Google Gemini API Key
+GEMINI_API_KEY=your_gemini_api_key
+
+# Google OAuth 2.0 Credentials
+VITE_GOOGLE_CLIENT_ID=your_google_client_id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your_google_client_secret
 ```
 
-> **Note:** The `FIREBASE_SERVICE_ACCOUNT_KEY` must be the entire JSON object from your service account file, stringified into a single line.
+### 2. Client (`client/.env`)
 
-## API Endpoints
+```env
+VITE_API_BASE_URL=http://localhost:5000
+VITE_GOOGLE_CLIENT_ID=your_google_client_id.apps.googleusercontent.com
+```
+
+### 3. Google Cloud Console Setup (for "Continue with Google")
+
+In **APIs & Services → Credentials → OAuth 2.0 Client IDs**, configure your Web client with:
+- **Authorized JavaScript origins:** `http://localhost:5173`
+- **Authorized redirect URIs:** `http://localhost:5000/api/auth/google/callback`
+
+---
+
+## Installation & Running Locally
+
+### 1. Start the Backend Server
+
+```bash
+cd server
+npm install
+npm run dev
+```
+
+The API runs on `http://localhost:5000` and automatically initializes `server/data/interview_ai.db` on startup.
+
+### 2. Start the Frontend Client
+
+```bash
+cd client
+npm install
+npm run dev
+```
+
+Open **`http://localhost:5173`** in your browser.
+
+> **Windows PowerShell note:** If `npm` is blocked by execution policy (`npm.ps1`), run `npm.cmd run dev` or `node index.js` (for the server).
+
+---
+
+## API Reference
+
+All routes except `/`, `/api/health`, and `/api/auth/*` (excluding `/api/auth/me`) require `Authorization: Bearer <token>`.
+
+### System & Auth
 
 | Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/interview/generate` | Generate interview questions |
-| POST | `/api/interview/evaluate` | Evaluate a single answer |
-| POST | `/api/interview/finalize` | Save completed session to Firestore |
-| POST | `/api/resume/parse` | Upload and parse a PDF resume |
-| GET | `/api/user/history` | Get past interview summaries |
-| GET | `/api/user/stats` | Get aggregate performance stats |
-| GET | `/api/user/interview/:id` | Get full detail of a past interview |
-| DELETE | `/api/user/interview/:id` | Delete a past interview |
-| GET | `/api/health` | Server health check |
+| --- | --- | --- |
+| `GET` | `/` | API status and endpoint directory |
+| `GET` | `/api/health` | Health check (`database`, `geminiConfigured`, `googleOAuthConfigured`) |
+| `POST` | `/api/auth/register` | Create an account and return `{ user, token }` |
+| `POST` | `/api/auth/login` | Sign in with email/password and return `{ user, token }` |
+| `POST` | `/api/auth/google` | Verify Google ID token, access token, or auth code |
+| `GET` | `/api/auth/google/redirect` | Server-side Google OAuth redirect fallback |
+| `GET` | `/api/auth/google/callback` | Google OAuth callback handler |
+| `GET` | `/api/auth/me` | Get the currently authenticated user |
+| `POST` | `/api/auth/forgot-password` | Generate a password reset token |
+| `POST` | `/api/auth/reset-password` | Reset password with token and issue a new JWT |
 
-## Firestore Security Rules (Recommended)
+### Interviews, Resumes, Analytics & Chat
 
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `POST` | `/api/interview/generate` | Generate tailored interview questions via Gemini |
+| `POST` | `/api/interview/evaluate` | Evaluate an answer with scores, feedback, and model answer |
+| `POST` | `/api/interview/finalize` | Compute aggregate scores, generate tips, and save to SQLite |
+| `POST` | `/api/resume/parse` | Upload and parse a PDF resume (`multipart/form-data`, field `resume`) |
+| `GET` | `/api/resume` | Fetch the user's saved parsed resume |
+| `DELETE` | `/api/resume` | Delete the user's saved resume |
+| `GET` | `/api/user/history` | List past interview sessions (up to 30, newest first) |
+| `GET` | `/api/user/stats` | Get aggregate stats (`totalInterviews`, `averageScore`, `bestScore`, `recentTrend`, `byType`, `byDifficulty`) |
+| `GET` | `/api/user/interview/:id` | Get full details of a saved interview |
+| `DELETE` | `/api/user/interview/:id` | Delete a saved interview |
+| `POST` | `/api/chat` | Send a message to the AI Interview Coach (`{ message, conversation_id? }`) |
+| `GET` | `/api/chat/conversations` | List user's chat conversations |
+| `GET` | `/api/chat/conversations/:id` | Get a conversation and its messages |
+| `DELETE` | `/api/chat/conversations/:id` | Delete a conversation |
+
+---
+
+## Testing & Production Build
+
+### Run Backend Integration Tests
+
+With the backend running on port `5000`:
+
+```bash
+node server/tests/chat.test.js
 ```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /interviews/{doc} {
-      allow read, write: if request.auth.uid == resource.data.uid;
-      allow create: if request.auth != null;
-    }
-    match /resumes/{uid} {
-      allow read, write: if request.auth.uid == uid;
-    }
-  }
-}
+
+### Build Frontend for Production
+
+```bash
+cd client
+npm run build
 ```
 
-## Deployment
-
-- **Frontend**: Deploy `client/` to [Vercel](https://vercel.com)
-  - Set env vars in Vercel dashboard
-  - Update `VITE_API_BASE_URL` to your deployed server URL
-- **Backend**: Deploy `server/` to [Render](https://render.com) or [Railway](https://railway.app)
-  - Set all env vars in the dashboard
-  - Make sure `CLIENT_URL` points to your Vercel frontend URL
+The production bundle is output to `client/dist/`.

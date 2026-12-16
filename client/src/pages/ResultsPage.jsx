@@ -51,11 +51,12 @@ export default function ResultsPage() {
     if (!reportRef.current) return;
     setDownloading(true);
     try {
+      const isDarkMode = document.documentElement.classList.contains('dark');
       const canvas = await html2canvas(reportRef.current, {
         scale: 2,
         useCORS: true,
         logging: false,
-        backgroundColor: '#0a0a0f',
+        backgroundColor: isDarkMode ? '#0a0a0f' : '#f9fafb',
       });
       const imgData = canvas.toDataURL('image/png');
       const pdf = new jsPDF({
@@ -366,9 +367,17 @@ export default function ResultsPage() {
           </Link>
 
           <Link
+            to="/chat"
+            id="ask-coach-btn"
+            className="btn-secondary flex-1 justify-center"
+          >
+            <MessageSquare className="w-4 h-4" /> Ask AI Coach
+          </Link>
+
+          <Link
             to="/dashboard"
             id="go-dashboard-btn"
-            className="btn-secondary flex-1"
+            className="btn-secondary flex-1 justify-center"
           >
             <Home className="w-4 h-4" /> Dashboard
           </Link>

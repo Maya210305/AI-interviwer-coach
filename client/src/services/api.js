@@ -1,28 +1,39 @@
 // client/src/services/api.js — Axios API client for backend communication
 import axios from 'axios';
-import { supabase } from './supabase';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
+export const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
+const TOKEN_KEY = 'interviewai_token';
 
-// Create axios instance
+export function getAuthToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setAuthToken(token) {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+}
+
 const api = axios.create({
   baseURL: BASE_URL,
-  timeout: 60000, // 60s timeout for AI calls
+  timeout: 60000,
 });
 
-// Request interceptor — attach Supabase JWT to every request
-api.interceptors.request.use(async (config) => {
-  if (supabase) {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session?.access_token) {
-      config.headers.Authorization = `Bearer ${session.access_token}`;
+// Attach JWT to every request
+api.interceptors.request.use(
+  (config) => {
+    const token = getAuthToken();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
     }
-  }
-  return config;
-}, (error) => Promise.reject(error));
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
 
-
-// Response interceptor — normalize errors
+// Normalize errors
 api.interceptors.response.use(
   (response) => response.data,
   (error) => {
@@ -31,23 +42,22 @@ api.interceptors.response.use(
   }
 );
 
+// ─── Auth API ────────────────────────────────────────────────────────────────
+export const registerUser = (data) => api.post('/api/auth/register', data);
+export const loginUser = (data) => api.post('/api/auth/login', data);
+export const loginWithGooglePayload = (data) => api.post('/api/auth/google', data);
+export const getMe = () => api.get('/api/auth/me');
+export const forgotPassword = (email) => api.post('/api/auth/forgot-password', { email });
+export const resetPassword = (data) => api.post('/api/auth/reset-password', data);
+
 // ─── Interview API ───────────────────────────────────────────────────────────
-
-/** Generate interview questions */
-export const generateQuestions = (data) =>
-  api.post('/api/interview/generate', data);
-
-/** Evaluate a single answer */
-export const evaluateAnswer = (data) =>
-  api.post('/api/interview/evaluate', data);
-
-/** Finalize and save an interview session */
-export const finalizeInterview = (data) =>
-  api.post('/api/interview/finalize', data);
+export const generateQuestions = (data) => api.post('/api/interview/generate', data);
+export const evaluateAnswer = (data) => api.post('/api/interview/evaluate', data);
+export const finalizeInterview = (data) => api.post('/api/interview/finalize', data);
 
 // ─── Resume API ──────────────────────────────────────────────────────────────
-
-/** Upload and parse a resume PDF */
+export const getResume = () => api.get('/api/resume');
+export const deleteResume = () => api.delete('/api/resume');
 export const uploadResume = (file) => {
   const formData = new FormData();
   formData.append('resume', file);
@@ -57,22 +67,15 @@ export const uploadResume = (file) => {
 };
 
 // ─── User API ────────────────────────────────────────────────────────────────
-
-/** Get interview history (summary) */
 export const getHistory = () => api.get('/api/user/history');
-
-/** Get performance stats */
 export const getStats = () => api.get('/api/user/stats');
-
-/** Get full details of a single interview by ID */
 export const getInterview = (id) => api.get(`/api/user/interview/${id}`);
-
-/** Delete a specific interview session */
 export const deleteInterview = (id) => api.delete(`/api/user/interview/${id}`);
 
 // ─── Chat API ────────────────────────────────────────────────────────────────
-
-/** Send a chat message to the AI coach */
 export const sendChatMessage = (data) => api.post('/api/chat', data);
+export const listConversations = () => api.get('/api/chat/conversations');
+export const getConversation = (id) => api.get(`/api/chat/conversations/${id}`);
+export const deleteConversation = (id) => api.delete(`/api/chat/conversations/${id}`);
 
 export default api;

@@ -1,0 +1,31 @@
+warning: in the working copy of 'README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/index.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/src/App.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/src/components/Footer.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/src/components/Navbar.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/src/contexts/AuthContext.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/src/index.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/src/pages/AuthPage.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/src/pages/Dashboard.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/src/pages/ForgotPasswordPage.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/src/pages/InterviewSession.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/src/pages/InterviewSetup.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/src/pages/LandingPage.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/src/pages/ResetPasswordPage.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/src/pages/ResultsPage.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/src/pages/ResumeUpload.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/src/services/api.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'client/src/services/supabase.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'server/controllers/chatController.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'server/controllers/interviewController.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'server/controllers/resumeController.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'server/controllers/userController.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'server/index.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'server/middleware/auth.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'server/routes/chat.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'server/routes/resume.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'server/services/gemini.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'server/tests/chat.test.js', LF will be replaced by CRLF the next time Git touches it
+.gitignore:1: leftover conflict marker
+.gitignore:12: leftover conflict marker
+.gitignore:37: leftover conflict marker

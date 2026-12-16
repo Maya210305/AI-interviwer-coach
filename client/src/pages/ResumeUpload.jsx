@@ -1,5 +1,5 @@
 // client/src/pages/ResumeUpload.jsx — PDF resume upload and parsing page
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useDropzone } from 'react-dropzone';
@@ -7,7 +7,7 @@ import {
   Upload, FileText, CheckCircle, AlertCircle,
   User, Briefcase, GraduationCap, Code, ArrowRight, Trash2, RefreshCw
 } from 'lucide-react';
-import { uploadResume } from '../services/api';
+import { uploadResume, getResume, deleteResume } from '../services/api';
 import { useInterview } from '../contexts/InterviewContext';
 import Navbar from '../components/Navbar';
 import { InlineSpinner } from '../components/LoadingSpinner';
@@ -20,6 +20,17 @@ export default function ResumeUpload() {
   const [uploading, setUploading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    getResume()
+      .then((res) => {
+        if (res?.resume) {
+          setResult(res.resume);
+          actions.setSetup({ resumeText: res.resume.rawText || '' });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const onDrop = useCallback((acceptedFiles, rejectedFiles) => {
     setError('');
@@ -57,7 +68,11 @@ export default function ResumeUpload() {
     }
   };
 
-  const handleReset = () => {
+  const handleReset = async () => {
+    if (result) {
+      await deleteResume().catch(() => {});
+      actions.setSetup({ resumeText: '' });
+    }
     setFile(null);
     setResult(null);
     setError('');

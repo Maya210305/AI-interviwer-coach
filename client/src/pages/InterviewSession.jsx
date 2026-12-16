@@ -101,8 +101,7 @@ export default function InterviewSession() {
       actions.setResults(res, res.interviewId);
       navigate('/results');
     } catch (err) {
-      setError(err.message || 'Failed to save interview. Your results may not have been saved.');
-      navigate('/results');
+      setError(err.message || 'Failed to save interview. Please click Finish Interview to retry.');
     } finally {
       setFinalizing(false);
     }

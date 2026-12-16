@@ -97,7 +97,7 @@ body {
 }
 
 /* ─── Utility Classes ─────────────────────────────────────────────────────── */
-
+@layer components {
 /* Gradient text */
 .gradient-text {
   background-clip: text;
@@ -108,9 +108,9 @@ body {
 
 /* Glass card */
 .glass-card {
-  background-color: rgba(255,255,255,0.70);
+  background-color: rgba(255,255,255,0.85);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(255,255,255,0.2);
+  border: 1px solid rgba(229,231,235,0.8);
   border-radius: 1rem;
   box-shadow: var(--shadow-card);
 }
@@ -295,4 +295,5 @@ body {
 /* animate-pulse-slow */
 .animate-pulse-slow {
   animation: pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
 }

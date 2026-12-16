@@ -1,6 +1,6 @@
 // client/src/components/Footer.jsx — Site footer
 import { Link } from 'react-router-dom';
-import { Brain, Globe, MessageCircle, Link2, Heart } from 'lucide-react';
+import { Brain, Heart } from 'lucide-react';
 
 export default function Footer() {
   return (
@@ -16,46 +16,66 @@ export default function Footer() {
               <span className="gradient-text">InterviewAI</span>
             </Link>
             <p className="text-sm text-gray-500 dark:text-gray-400 max-w-sm leading-relaxed">
-              Ace your next interview with personalized AI coaching. Practice, improve, and land your dream job.
+              Ace your next interview with personalized Google Gemini AI coaching. Practice, get instant feedback, and land your dream job.
             </p>
-            <div className="flex items-center gap-3 mt-4">
-              <a href="#" aria-label="GitHub" className="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-dark-600 text-gray-500 dark:text-gray-400 transition-colors">
-                <Globe className="w-5 h-5" />
-              </a>
-              <a href="#" aria-label="Twitter" className="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-dark-600 text-gray-500 dark:text-gray-400 transition-colors">
-                <MessageCircle className="w-5 h-5" />
-              </a>
-              <a href="#" aria-label="LinkedIn" className="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-dark-600 text-gray-500 dark:text-gray-400 transition-colors">
-                <Link2 className="w-5 h-5" />
-              </a>
-            </div>
           </div>
 
           {/* Product */}
           <div>
             <h4 className="font-semibold text-sm text-gray-900 dark:text-gray-100 mb-4">Product</h4>
             <ul className="space-y-2">
-              {['Features', 'Pricing', 'Dashboard', 'Resume Upload'].map(item => (
-                <li key={item}>
-                  <a href="#" className="text-sm text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
-                    {item}
-                  </a>
-                </li>
-              ))}
+              <li>
+                <a href="/#features" className="text-sm text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
+                  Features
+                </a>
+              </li>
+              <li>
+                <a href="/#pricing" className="text-sm text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
+                  Pricing
+                </a>
+              </li>
+              <li>
+                <Link to="/dashboard" className="text-sm text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
+                  Dashboard
+                </Link>
+              </li>
+              <li>
+                <Link to="/resume" className="text-sm text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
+                  Resume Upload
+                </Link>
+              </li>
+              <li>
+                <Link to="/chat" className="text-sm text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
+                  AI Coach Chat
+                </Link>
+              </li>
             </ul>
           </div>
 
-          {/* Legal */}
+          {/* Get Started */}
           <div>
-            <h4 className="font-semibold text-sm text-gray-900 dark:text-gray-100 mb-4">Legal</h4>
+            <h4 className="font-semibold text-sm text-gray-900 dark:text-gray-100 mb-4">Account</h4>
             <ul className="space-y-2">
-              {['Privacy Policy', 'Terms of Service', 'Cookie Policy'].map(item => (
-                <li key={item}>
-                  <a href="#" className="text-sm text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
-                    {item}
-                  </a>
-                </li>
-              ))}
+              <li>
+                <Link to="/setup" className="text-sm text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
+                  Start Mock Interview
+                </Link>
+              </li>
+              <li>
+                <Link to="/login" className="text-sm text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
+                  Sign In
+                </Link>
+              </li>
+              <li>
+                <Link to="/signup" className="text-sm text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
+                  Create Account
+                </Link>
+              </li>
+              <li>
+                <Link to="/forgot-password" className="text-sm text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
+                  Reset Password
+                </Link>
+              </li>
             </ul>
           </div>
         </div>

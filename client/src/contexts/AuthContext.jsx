@@ -1,80 +1,141 @@
-// client/src/contexts/AuthContext.jsx — Supabase Authentication context
-// Firebase auth has been replaced by Supabase auth.
-import { createContext, useContext, useState, useEffect } from 'react';
-import { supabase, IS_SUPABASE_CONFIGURED } from '../services/supabase';
+// client/src/contexts/AuthContext.jsx — JWT + Google OAuth Authentication context
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import {
+  BASE_URL,
+  getAuthToken,
+  setAuthToken,
+  registerUser,
+  loginUser,
+  loginWithGooglePayload,
+  getMe,
+} from '../services/api';
 
 const AuthContext = createContext();
 
-// ── Provider ──────────────────────────────────────────────────────────────────
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+
+/**
+ * Ensures the Google Identity Services script is loaded before invoking OAuth.
+ */
+function waitForGoogleOAuth(timeoutMs = 5000) {
+  return new Promise((resolve, reject) => {
+    if (window.google?.accounts?.oauth2) {
+      return resolve(window.google.accounts.oauth2);
+    }
+
+    const start = Date.now();
+    const timer = setInterval(() => {
+      if (window.google?.accounts?.oauth2) {
+        clearInterval(timer);
+        resolve(window.google.accounts.oauth2);
+      } else if (Date.now() - start > timeoutMs) {
+        clearInterval(timer);
+        reject(new Error('Google Sign-In script failed to load. Check your connection or ad blocker.'));
+      }
+    }, 100);
+  });
+}
+
 export function AuthProvider({ children }) {
-  const [user, setUser]       = useState(null);
+  const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (!IS_SUPABASE_CONFIGURED || !supabase) {
-      console.error(
-        '❌ Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in client/.env'
-      );
+  const loadCurrentUser = useCallback(async () => {
+    const token = getAuthToken();
+    if (!token) {
+      setUser(null);
       setLoading(false);
       return;
     }
 
-    // Get the current session on mount
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
+    try {
+      const res = await getMe();
+      setUser(res.user);
+    } catch {
+      setAuthToken(null);
+      setUser(null);
+    } finally {
       setLoading(false);
-    });
-
-    // Listen for auth state changes (login, logout, token refresh)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-    });
-
-    return () => subscription.unsubscribe();
+    }
   }, []);
 
-  // ── Auth actions ─────────────────────────────────────────────────────────────
+  useEffect(() => {
+    loadCurrentUser();
+  }, [loadCurrentUser]);
+
   const login = async (email, password) => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) throw error;
+    const data = await loginUser({ email, password });
+    setAuthToken(data.token);
+    setUser(data.user);
     return data;
   };
 
   const register = async (email, password, displayName) => {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { display_name: displayName || email.split('@')[0] },
-      },
-    });
-    if (error) throw error;
+    const data = await registerUser({ email, password, displayName });
+    setAuthToken(data.token);
+    setUser(data.user);
     return data;
   };
 
+  const completeTokenLogin = useCallback(async (token) => {
+    setAuthToken(token);
+    const res = await getMe();
+    setUser(res.user);
+    return res.user;
+  }, []);
+
+  /**
+   * Opens the real Google OAuth 2.0 popup via Google Identity Services,
+   * verifies the Google account on our Express backend, and stores the JWT session.
+   */
   const loginWithGoogle = async () => {
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin },
+    if (!GOOGLE_CLIENT_ID) {
+      throw new Error('VITE_GOOGLE_CLIENT_ID is not configured in client/.env');
+    }
+
+    let oauth2;
+    try {
+      oauth2 = await waitForGoogleOAuth();
+    } catch {
+      // Fallback to server-side redirect flow if GIS script is blocked
+      window.location.href = `${BASE_URL}/api/auth/google/redirect`;
+      return;
+    }
+
+    const accessToken = await new Promise((resolve, reject) => {
+      const client = oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: 'openid email profile',
+        callback: (response) => {
+          if (response.error) {
+            reject(new Error(response.error_description || response.error || 'Google sign-in failed'));
+            return;
+          }
+          if (!response.access_token) {
+            reject(new Error('Google did not return an access token'));
+            return;
+          }
+          resolve(response.access_token);
+        },
+        error_callback: (err) => {
+          reject(new Error(err?.message || 'Google sign-in popup was closed or blocked'));
+        },
+      });
+      client.requestAccessToken({ prompt: 'select_account' });
     });
-    if (error) throw error;
+
+    const data = await loginWithGooglePayload({ accessToken });
+    setAuthToken(data.token);
+    setUser(data.user);
     return data;
   };
 
   const logout = async () => {
-    const { error } = await supabase.auth.signOut();
-    if (error) throw error;
+    setAuthToken(null);
+    setUser(null);
   };
 
-  /**
-   * Returns the current Supabase JWT to attach to API requests.
-   * This replaces Firebase's getIdToken().
-   */
-  const getToken = async () => {
-    if (!supabase) return null;
-    const { data: { session } } = await supabase.auth.getSession();
-    return session?.access_token ?? null;
-  };
+  const getToken = async () => getAuthToken();
 
   const value = {
     user,
@@ -82,10 +143,10 @@ export function AuthProvider({ children }) {
     login,
     register,
     loginWithGoogle,
+    completeTokenLogin,
     logout,
     getToken,
     isAuthenticated: !!user,
-    isDemoMode: false,
   };
 
   return (

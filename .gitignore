@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # AI Interview Coach
 
 node_modules/
@@ -8,3 +9,29 @@ dist/
 *.log
 .DS_Store
 Thumbs.db
+=======
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+>>>>>>> 511a6868edaf2f41364f31e743d0e77a1a94698a

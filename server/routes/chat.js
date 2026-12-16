@@ -1,16 +1,18 @@
-// server/routes/chat.js — Chat API route
+// server/routes/chat.js — Chat API routes
 import express from 'express';
-import { verifySupabaseToken } from '../middleware/auth.js';
-import { handleChat } from '../controllers/chatController.js';
+import { verifyToken } from '../middleware/auth.js';
+import {
+  handleChat,
+  handleListConversations,
+  handleGetConversation,
+  handleDeleteConversation,
+} from '../controllers/chatController.js';
 
 const router = express.Router();
 
-/**
- * POST /api/chat
- *
- * Requires: Authorization: Bearer <supabase-jwt>
- * Body: { message: string, conversation_id?: string }
- */
-router.post('/', verifySupabaseToken, handleChat);
+router.post('/', verifyToken, handleChat);
+router.get('/conversations', verifyToken, handleListConversations);
+router.get('/conversations/:id', verifyToken, handleGetConversation);
+router.delete('/conversations/:id', verifyToken, handleDeleteConversation);
 
 export default router;

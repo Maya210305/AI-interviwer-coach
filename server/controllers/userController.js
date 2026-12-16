@@ -1,32 +1,44 @@
-// server/controllers/userController.js — User data controller (Supabase)
-// Previously used Firebase Firestore; now queries the Supabase `interviews` table.
-import { getSupabaseClient } from '../services/supabase.js';
+// server/controllers/userController.js — User interview history & analytics (SQLite)
+import db from '../services/db.js';
+
+function safeParseJson(value, fallback) {
+  if (typeof value !== 'string') return value ?? fallback;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return fallback;
+  }
+}
+
+function formatInterview(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    sessionId: row.session_id ?? null,
+    jobRole: row.job_role,
+    interviewType: row.interview_type,
+    difficulty: row.difficulty,
+    duration: row.duration ?? 0,
+    scores: safeParseJson(row.scores, {}),
+    questionsAndEvaluations: safeParseJson(row.questions_and_evaluations, []),
+    overallTips: safeParseJson(row.overall_tips, []),
+    createdAt: row.created_at,
+  };
+}
 
 /**
  * GET /api/user/interview/:id
- * Returns the full details of a single interview session by UUID.
  */
-export async function handleGetInterview(req, res, next) {
+export function handleGetInterview(req, res, next) {
   try {
-    const userId = req.user.id; // Supabase user id (UUID)
+    const userId = req.user.id;
     const { id } = req.params;
-    const supabase = getSupabaseClient(req.token);
 
-    const { data, error } = await supabase
-      .from('interviews')
-      .select('*')
-      .eq('id', id)
-      .single();
+    const row = db.prepare('SELECT * FROM interviews WHERE id = ?').get(id);
+    if (!row) return res.status(404).json({ error: 'Interview not found' });
+    if (row.user_id !== userId) return res.status(403).json({ error: 'Forbidden' });
 
-    if (error || !data) {
-      return res.status(404).json({ error: 'Interview not found' });
-    }
-
-    if (data.user_id !== userId) {
-      return res.status(403).json({ error: 'Forbidden' });
-    }
-
-    res.json({ interview: data });
+    res.json({ interview: formatInterview(row) });
   } catch (error) {
     next(error);
   }
@@ -34,38 +46,17 @@ export async function handleGetInterview(req, res, next) {
 
 /**
  * DELETE /api/user/interview/:id
- * Deletes a single interview session (must belong to the authenticated user).
  */
-export async function handleDeleteInterview(req, res, next) {
+export function handleDeleteInterview(req, res, next) {
   try {
     const userId = req.user.id;
     const { id } = req.params;
-    const supabase = getSupabaseClient(req.token);
 
-    // Check ownership first
-    const { data, error: fetchErr } = await supabase
-      .from('interviews')
-      .select('id, user_id')
-      .eq('id', id)
-      .single();
+    const row = db.prepare('SELECT id, user_id FROM interviews WHERE id = ?').get(id);
+    if (!row) return res.status(404).json({ error: 'Interview not found' });
+    if (row.user_id !== userId) return res.status(403).json({ error: 'Forbidden' });
 
-    if (fetchErr || !data) {
-      return res.status(404).json({ error: 'Interview not found' });
-    }
-
-    if (data.user_id !== userId) {
-      return res.status(403).json({ error: 'Forbidden' });
-    }
-
-    const { error: deleteErr } = await supabase
-      .from('interviews')
-      .delete()
-      .eq('id', id);
-
-    if (deleteErr) {
-      throw Object.assign(new Error('Failed to delete interview: ' + deleteErr.message), { statusCode: 500 });
-    }
-
+    db.prepare('DELETE FROM interviews WHERE id = ? AND user_id = ?').run(id, userId);
     res.json({ success: true });
   } catch (error) {
     next(error);
@@ -74,25 +65,18 @@ export async function handleDeleteInterview(req, res, next) {
 
 /**
  * GET /api/user/history
- * Returns the authenticated user's past interview sessions, newest first.
  */
-export async function handleGetHistory(req, res, next) {
+export function handleGetHistory(req, res, next) {
   try {
-    const supabase = getSupabaseClient(req.token);
+    const rows = db.prepare(`
+      SELECT id, session_id, job_role, interview_type, difficulty, duration, scores, overall_tips, created_at
+      FROM interviews
+      WHERE user_id = ?
+      ORDER BY created_at DESC
+      LIMIT 30
+    `).all(req.user.id);
 
-    const { data, error } = await supabase
-      .from('interviews')
-      .select(
-        'id, session_id, job_role, interview_type, difficulty, duration, scores, overall_tips, created_at'
-      )
-      .order('created_at', { ascending: false })
-      .limit(20);
-
-    if (error) {
-      throw Object.assign(new Error('Failed to fetch history: ' + error.message), { statusCode: 500 });
-    }
-
-    res.json({ history: data || [] });
+    res.json({ history: rows.map(formatInterview) });
   } catch (error) {
     next(error);
   }
@@ -100,23 +84,18 @@ export async function handleGetHistory(req, res, next) {
 
 /**
  * GET /api/user/stats
- * Returns aggregate performance statistics across all interviews.
  */
-export async function handleGetStats(req, res, next) {
+export function handleGetStats(req, res, next) {
   try {
-    const supabase = getSupabaseClient(req.token);
+    const rows = db.prepare(`
+      SELECT scores, interview_type, difficulty, created_at
+      FROM interviews
+      WHERE user_id = ?
+      ORDER BY created_at DESC
+      LIMIT 50
+    `).all(req.user.id);
 
-    const { data: interviews, error } = await supabase
-      .from('interviews')
-      .select('scores, interview_type, difficulty, created_at')
-      .order('created_at', { ascending: false })
-      .limit(50);
-
-    if (error) {
-      throw Object.assign(new Error('Failed to fetch stats: ' + error.message), { statusCode: 500 });
-    }
-
-    if (!interviews || interviews.length === 0) {
+    if (!rows.length) {
       return res.json({
         totalInterviews: 0,
         averageScore: 0,
@@ -127,14 +106,16 @@ export async function handleGetStats(req, res, next) {
       });
     }
 
-    // Compute aggregates
-    const scores = interviews.map((i) => i.scores?.overallScore || 0);
-    const averageScore =
-      Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10;
+    const parsed = rows.map((r) => ({
+      ...r,
+      scores: safeParseJson(r.scores, {}),
+    }));
+
+    const scores = parsed.map((i) => i.scores?.overallScore || 0);
+    const averageScore = Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10;
     const bestScore = Math.max(...scores);
 
-    // Last 7 interviews for trend chart
-    const recentTrend = interviews
+    const recentTrend = parsed
       .slice(0, 7)
       .reverse()
       .map((i, idx) => ({
@@ -143,27 +124,23 @@ export async function handleGetStats(req, res, next) {
         date: i.created_at?.slice(0, 10),
       }));
 
-    // Group by interview type
-    const byType = interviews.reduce((acc, i) => {
+    const byType = parsed.reduce((acc, i) => {
       const type = i.interview_type || 'Unknown';
       if (!acc[type]) acc[type] = { count: 0, totalScore: 0 };
       acc[type].count++;
       acc[type].totalScore += i.scores?.overallScore || 0;
-      acc[type].avgScore =
-        Math.round((acc[type].totalScore / acc[type].count) * 10) / 10;
+      acc[type].avgScore = Math.round((acc[type].totalScore / acc[type].count) * 10) / 10;
       return acc;
     }, {});
 
-    // Group by difficulty
-    const byDifficulty = interviews.reduce((acc, i) => {
+    const byDifficulty = parsed.reduce((acc, i) => {
       const diff = i.difficulty || 'Unknown';
-      if (!acc[diff]) acc[diff] = 0;
-      acc[diff]++;
+      acc[diff] = (acc[diff] || 0) + 1;
       return acc;
     }, {});
 
     res.json({
-      totalInterviews: interviews.length,
+      totalInterviews: parsed.length,
       averageScore,
       bestScore,
       recentTrend,

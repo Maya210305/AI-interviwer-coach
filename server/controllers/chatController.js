@@ -1,137 +1,147 @@
-// server/controllers/chatController.js — Supabase + Claude chat flow
-import { getSupabaseClient, isSupabaseConfigured } from '../services/supabase.js';
-import { chatWithGemini } from '../services/gemini.js';
+// server/controllers/chatController.js — Persistent AI Coach Chat (SQLite + Gemini)
 import crypto from 'crypto';
+import db from '../services/db.js';
+import { chatWithGemini } from '../services/gemini.js';
 
 const SYSTEM_PROMPT = `You are an expert AI interview coach. You help users prepare for job interviews by:
 - Answering questions about interview techniques and best practices
 - Providing feedback on practice answers
-- Offering tips on body language, communication, and confidence
+- Offering tips on communication, technical explanations, and confidence
 - Explaining concepts for technical, behavioral, and HR interviews
 Be concise, encouraging, and actionable in your responses.`;
 
 /**
  * POST /api/chat
- *
- * Body:
- *   message         {string}  required — the user's message
- *   conversation_id {string}  optional — existing conversation UUID;
- *                              if omitted a new conversation is created
- *
- * Response 200:
- *   { conversation_id, message_id, reply }
- *
- * Response 400: missing message
- * Response 401: invalid / missing auth token (handled by middleware)
- * Response 500: internal error
  */
 export async function handleChat(req, res, next) {
   try {
-    const { message, conversation_id: existingConversationId } = req.body;
-    const user = req.user; // set by verifySupabaseToken middleware
+    const { message, conversation_id: existingConversationId } = req.body || {};
+    const userId = req.user.id;
 
-    // ── Input validation ─────────────────────────────────────────────────────
     if (!message || typeof message !== 'string' || message.trim() === '') {
       return res.status(400).json({ error: 'message is required and must be a non-empty string' });
     }
 
     const trimmedMessage = message.trim();
-
-    // ── DEMO MODE: Supabase not configured — skip all DB operations ──────────
-    const demoMode = process.env.DEMO_MODE === 'true' || !isSupabaseConfigured();
-
-    if (demoMode) {
-      // Use provided conversation ID or generate a stable fake one
-      const conversationId = existingConversationId || crypto.randomUUID();
-
-      // Call Gemini (or get demo stub if GEMINI_API_KEY not set)
-      const geminiMessages = [{ role: 'user', content: trimmedMessage }];
-      const reply = await chatWithGemini(geminiMessages, SYSTEM_PROMPT);
-
-      return res.status(200).json({
-        conversation_id: conversationId,
-        message_id: crypto.randomUUID(),
-        reply,
-        _demo: true, // flag indicating DB was not used
-      });
-    }
-
-    // ── User-scoped Supabase client (RLS enforced automatically) ─────────────
-    const supabase = getSupabaseClient(req.token); // raw JWT stored by middleware
-
-    // ── Resolve or create conversation ───────────────────────────────────────
     let conversationId = existingConversationId;
+    let title;
 
-    if (!conversationId) {
-      // Auto-generate a title from the first ~60 chars of the message
-      const title = trimmedMessage.length > 60
-        ? trimmedMessage.slice(0, 57) + '\u2026'
-        : trimmedMessage;
-
-      const { data: conv, error: convErr } = await supabase
-        .from('conversations')
-        .insert({ user_id: user.id, title })
-        .select('id')
-        .single();
-
-      if (convErr) {
-        console.error('\u274c Failed to create conversation:', convErr.message);
-        throw Object.assign(new Error('Failed to create conversation: ' + convErr.message), { statusCode: 500 });
+    if (conversationId) {
+      const conv = db
+        .prepare('SELECT id, user_id, title FROM conversations WHERE id = ?')
+        .get(conversationId);
+      if (!conv) {
+        return res.status(404).json({ error: 'Conversation not found' });
       }
-
-      conversationId = conv.id;
+      if (conv.user_id !== userId) {
+        return res.status(403).json({ error: 'Forbidden' });
+      }
+      title = conv.title;
+    } else {
+      conversationId = crypto.randomUUID();
+      title = trimmedMessage.length > 60 ? trimmedMessage.slice(0, 57) + '…' : trimmedMessage;
+      db.prepare(`
+        INSERT INTO conversations (id, user_id, title, created_at)
+        VALUES (?, ?, ?, ?)
+      `).run(conversationId, userId, title, new Date().toISOString());
     }
 
-    // ── Save user message ────────────────────────────────────────────────────
-    const { error: userMsgErr } = await supabase
-      .from('messages')
-      .insert({ conversation_id: conversationId, role: 'user', content: trimmedMessage });
+    const userMsgId = crypto.randomUUID();
+    db.prepare(`
+      INSERT INTO messages (id, conversation_id, role, content, created_at)
+      VALUES (?, ?, 'user', ?, ?)
+    `).run(userMsgId, conversationId, trimmedMessage, new Date().toISOString());
 
-    if (userMsgErr) {
-      console.error('\u274c Failed to save user message:', userMsgErr.message);
-      throw Object.assign(new Error('Failed to save message: ' + userMsgErr.message), { statusCode: 500 });
-    }
+    const history = db.prepare(`
+      SELECT role, content
+      FROM messages
+      WHERE conversation_id = ?
+      ORDER BY created_at ASC
+      LIMIT 20
+    `).all(conversationId);
 
-    // ── Fetch recent conversation history for context (last 20 messages) ────
-    const { data: history, error: histErr } = await supabase
-      .from('messages')
-      .select('role, content')
-      .eq('conversation_id', conversationId)
-      .order('created_at', { ascending: true })
-      .limit(20);
-
-    if (histErr) {
-      console.error('\u274c Failed to fetch history:', histErr.message);
-      throw Object.assign(new Error('Failed to fetch conversation history'), { statusCode: 500 });
-    }
-
-    // Build message array (must start with 'user', alternate roles)
-    const geminiMessages = (history || []).map((m) => ({
+    const geminiMessages = history.map((m) => ({
       role: m.role === 'assistant' ? 'assistant' : 'user',
       content: m.content,
     }));
 
-    // ── Call Gemini ──────────────────────────────────────────────────────────
     const reply = await chatWithGemini(geminiMessages, SYSTEM_PROMPT);
 
-    // ── Save assistant reply ─────────────────────────────────────────────────
-    const { data: assistantMsg, error: asstErr } = await supabase
-      .from('messages')
-      .insert({ conversation_id: conversationId, role: 'assistant', content: reply })
-      .select('id')
-      .single();
+    const assistantMsgId = crypto.randomUUID();
+    db.prepare(`
+      INSERT INTO messages (id, conversation_id, role, content, created_at)
+      VALUES (?, ?, 'assistant', ?, ?)
+    `).run(assistantMsgId, conversationId, reply, new Date().toISOString());
 
-    if (asstErr) {
-      console.error('\u274c Failed to save assistant reply:', asstErr.message);
-      // Non-fatal — reply was generated, just log and continue
-    }
-
-    // ── Return response ──────────────────────────────────────────────────────
     return res.status(200).json({
       conversation_id: conversationId,
-      message_id: assistantMsg?.id ?? null,
+      message_id: assistantMsgId,
+      title,
       reply,
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/chat/conversations
+ */
+export function handleListConversations(req, res, next) {
+  try {
+    const conversations = db.prepare(`
+      SELECT id, title, created_at
+      FROM conversations
+      WHERE user_id = ?
+      ORDER BY created_at DESC
+      LIMIT 30
+    `).all(req.user.id);
+
+    res.json({ conversations });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/chat/conversations/:id
+ */
+export function handleGetConversation(req, res, next) {
+  try {
+    const conv = db
+      .prepare('SELECT id, user_id, title, created_at FROM conversations WHERE id = ?')
+      .get(req.params.id);
+
+    if (!conv) return res.status(404).json({ error: 'Conversation not found' });
+    if (conv.user_id !== req.user.id) return res.status(403).json({ error: 'Forbidden' });
+
+    const messages = db.prepare(`
+      SELECT id, role, content, created_at
+      FROM messages
+      WHERE conversation_id = ?
+      ORDER BY created_at ASC
+    `).all(conv.id);
+
+    res.json({ conversation: conv, messages });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * DELETE /api/chat/conversations/:id
+ */
+export function handleDeleteConversation(req, res, next) {
+  try {
+    const conv = db
+      .prepare('SELECT id, user_id FROM conversations WHERE id = ?')
+      .get(req.params.id);
+
+    if (!conv) return res.status(404).json({ error: 'Conversation not found' });
+    if (conv.user_id !== req.user.id) return res.status(403).json({ error: 'Forbidden' });
+
+    db.prepare('DELETE FROM conversations WHERE id = ? AND user_id = ?').run(conv.id, req.user.id);
+    res.json({ success: true });
   } catch (error) {
     next(error);
   }
